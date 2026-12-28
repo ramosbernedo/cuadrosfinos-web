@@ -1,5 +1,6 @@
 // POST /api/ev — eventos de la web para el panel de marketing (sin cookies, sin IP).
 import { json, error, txt, num, mismoOrigen, sinDB } from "../_lib/comun.js";
+import { esRobot } from "../_lib/robots.js";
 
 const PERMITIDOS = new Set(["page_view", "view_item", "select_item", "ver_pared", "ver_3d", "ver_foto", "realidad_aumentada", "personalizar",
   "add_to_cart", "remove_from_cart", "view_cart", "add_shipping_info", "add_payment_info", "begin_checkout", "generate_lead", "search", "share",
@@ -15,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   if (!lote.length) return json({ ok: true, n: 0 });
   const ua = request.headers.get("user-agent") || "";
   const disp = /Mobi|Android|iPhone/i.test(ua) ? "celular" : /iPad|Tablet/i.test(ua) ? "tablet" : "computadora";
-  if (/bot|crawl|spider|headless|lighthouse|preview/i.test(ua)) return json({ ok: true, n: 0 });
+  if (esRobot(request)) return json({ ok: true, n: 0 });
   const region = [request.cf && request.cf.city, request.cf && request.cf.region].filter(Boolean).join(", ") || null;
   const st = env.DB.prepare(`INSERT INTO eventos (nombre, slug, valor, termino, sesion, pagina, fuente, medio, campana, disp, region)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`);

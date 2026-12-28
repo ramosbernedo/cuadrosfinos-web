@@ -2,6 +2,7 @@
 import { json, error, txt, num, hashPassword, safeEqual, crearSesion, cerrarSesion, leerSesion, sha256, randomId,
   ESTADOS, ESTADO_NOMBRE, CODIGO_RE, sinDB } from "../../_lib/comun.js";
 import { SLUG_RE, catalogoBase, limpiarDatos } from "../../_lib/productos.js";
+import { PERSONAS } from "../../_lib/robots.js";
 
 // Estilos para las imágenes generadas con IA. Cada uno: tipo de imagen, fondo, luz y acabado.
 // El fondo y el «no text» van aparte para que nunca contradigan lo que pide la idea.
@@ -265,9 +266,9 @@ export async function onRequest(ctx) {
       env.DB.prepare(`SELECT SUM(estado IN (${EN_CURSO.map(e => `'${e}'`).join(",")})) en_curso,
           SUM(estado IN ('pagado','produccion','listo') AND fecha_prometida < date('now')) atrasados,
           SUM(estado = 'enviado') enviados, SUM(estado = 'entregado' AND fecha_entrega >= date('now','-7 days')) entregados_7d FROM pedidos`),
-      env.DB.prepare(`SELECT nombre, COUNT(DISTINCT sesion) sesiones FROM eventos WHERE fecha >= datetime('now', ?1)
+      env.DB.prepare(`SELECT nombre, COUNT(DISTINCT sesion) sesiones FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1)
           AND nombre IN ('page_view','view_item','add_to_cart','view_cart','begin_checkout','generate_lead') GROUP BY nombre`).bind(desde),
-      env.DB.prepare(`SELECT slug s, COUNT(*) vistas, COUNT(DISTINCT sesion) personas FROM eventos WHERE nombre='view_item' AND fecha >= datetime('now', ?1)
+      env.DB.prepare(`SELECT slug s, COUNT(*) vistas, COUNT(DISTINCT sesion) personas FROM ${PERSONAS} WHERE nombre='view_item' AND fecha >= datetime('now', ?1)
           GROUP BY slug ORDER BY vistas DESC LIMIT 10`).bind(desde),
     ]);
     const r = k.results[0] || {};
@@ -276,7 +277,7 @@ export async function onRequest(ctx) {
       env.DB.prepare(`SELECT COUNT(*) pedidos, SUM(estado IN (${av})) pagados,
           COALESCE(SUM(CASE WHEN estado IN (${av}) THEN COALESCE(total_final, total) END),0) ventas
         FROM pedidos WHERE creado >= datetime('now', ?1) AND creado < datetime('now', ?2)`).bind(desde2, hasta2),
-      env.DB.prepare(`SELECT nombre, COUNT(DISTINCT sesion) sesiones FROM eventos WHERE fecha >= datetime('now', ?1) AND fecha < datetime('now', ?2)
+      env.DB.prepare(`SELECT nombre, COUNT(DISTINCT sesion) sesiones FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) AND fecha < datetime('now', ?2)
           AND nombre IN ('page_view','add_to_cart','generate_lead') GROUP BY nombre`).bind(desde2, hasta2),
       env.DB.prepare(`SELECT codigo, creado, total, cliente, lugar, items, fuente FROM pedidos WHERE estado = 'nuevo' ORDER BY creado ASC LIMIT 8`),
       env.DB.prepare(`SELECT codigo, creado, total, cliente, lugar, items, estado, fecha_prometida FROM pedidos
@@ -304,27 +305,27 @@ export async function onRequest(ctx) {
     const dias = rango(request.url), desde = `-${dias} days`;
     const q = (sql, ...b) => env.DB.prepare(sql).bind(desde, ...b);
     const [dia, fuentes, disp, regiones, productos, busquedas, inter, compartir, paginas, listas, embudoFuente] = await env.DB.batch([
-      q(`SELECT date(fecha) dia, COUNT(DISTINCT sesion) sesiones, SUM(nombre='generate_lead') pedidos FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY dia ORDER BY dia`),
+      q(`SELECT date(fecha) dia, COUNT(DISTINCT sesion) sesiones, SUM(nombre='generate_lead') pedidos FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY dia ORDER BY dia`),
       q(`SELECT COALESCE(fuente,'directo') fuente, COALESCE(medio,'') medio, COALESCE(campana,'') campana, COUNT(DISTINCT sesion) sesiones,
           COUNT(DISTINCT CASE WHEN nombre='add_to_cart' THEN sesion END) agregaron, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pedidos
-        FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY 1,2,3 ORDER BY sesiones DESC LIMIT 25`),
-      q(`SELECT disp, COUNT(DISTINCT sesion) sesiones, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pedidos FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY disp ORDER BY sesiones DESC`),
-      q(`SELECT COALESCE(region,'—') region, COUNT(DISTINCT sesion) sesiones, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pedidos FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY sesiones DESC LIMIT 12`),
+        FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY 1,2,3 ORDER BY sesiones DESC LIMIT 25`),
+      q(`SELECT disp, COUNT(DISTINCT sesion) sesiones, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pedidos FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY disp ORDER BY sesiones DESC`),
+      q(`SELECT COALESCE(region,'—') region, COUNT(DISTINCT sesion) sesiones, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pedidos FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY sesiones DESC LIMIT 12`),
       q(`SELECT slug s, COUNT(DISTINCT CASE WHEN nombre='view_item' THEN sesion END) vieron,
           COUNT(DISTINCT CASE WHEN nombre IN ('ver_pared','ver_3d','realidad_aumentada','personalizar') THEN sesion END) probaron,
           COUNT(DISTINCT CASE WHEN nombre='add_to_cart' THEN sesion END) agregaron
-        FROM eventos WHERE fecha >= datetime('now', ?1) AND slug IS NOT NULL GROUP BY slug HAVING vieron > 0 ORDER BY vieron DESC LIMIT 40`),
-      q(`SELECT lower(termino) termino, COUNT(*) veces, MIN(COALESCE(valor, 1)) min_resultados FROM eventos WHERE nombre='search' AND fecha >= datetime('now', ?1) AND termino IS NOT NULL
+        FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) AND slug IS NOT NULL GROUP BY slug HAVING vieron > 0 ORDER BY vieron DESC LIMIT 40`),
+      q(`SELECT lower(termino) termino, COUNT(*) veces, MIN(COALESCE(valor, 1)) min_resultados FROM ${PERSONAS} WHERE nombre='search' AND fecha >= datetime('now', ?1) AND termino IS NOT NULL
         GROUP BY 1 ORDER BY veces DESC LIMIT 25`),
       q(`WITH s AS (SELECT sesion, MAX(nombre='view_item') vio, MAX(nombre IN ('ver_pared','ver_3d','realidad_aumentada')) probo, MAX(nombre='generate_lead') pidio
-          FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY sesion)
+          FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY sesion)
         SELECT probo, COUNT(*) sesiones, SUM(pidio) pedidos FROM s WHERE vio = 1 GROUP BY probo`),
-      q(`SELECT COALESCE(termino,'—') metodo, COUNT(*) veces FROM eventos WHERE nombre='share' AND fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY veces DESC`),
-      q(`SELECT pagina, COUNT(*) vistas, COUNT(DISTINCT sesion) personas FROM eventos WHERE nombre='page_view' AND fecha >= datetime('now', ?1) GROUP BY pagina ORDER BY vistas DESC LIMIT 20`),
-      q(`SELECT nombre, COUNT(*) n FROM eventos WHERE fecha >= datetime('now', ?1) AND nombre IN ('ver_pared','ver_3d','realidad_aumentada','personalizar','zoom','ver_foto','ayuda_inicio','ayuda_resultado','contacto_whatsapp','search','filtrar') GROUP BY nombre`),
+      q(`SELECT COALESCE(termino,'—') metodo, COUNT(*) veces FROM ${PERSONAS} WHERE nombre='share' AND fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY veces DESC`),
+      q(`SELECT pagina, COUNT(*) vistas, COUNT(DISTINCT sesion) personas FROM ${PERSONAS} WHERE nombre='page_view' AND fecha >= datetime('now', ?1) GROUP BY pagina ORDER BY vistas DESC LIMIT 20`),
+      q(`SELECT nombre, COUNT(*) n FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) AND nombre IN ('ver_pared','ver_3d','realidad_aumentada','personalizar','zoom','ver_foto','ayuda_inicio','ayuda_resultado','contacto_whatsapp','search','filtrar') GROUP BY nombre`),
       q(`SELECT COALESCE(fuente,'directo') fuente, COUNT(DISTINCT sesion) visitas, COUNT(DISTINCT CASE WHEN nombre='view_item' THEN sesion END) vieron,
           COUNT(DISTINCT CASE WHEN nombre='add_to_cart' THEN sesion END) agregaron, COUNT(DISTINCT CASE WHEN nombre='generate_lead' THEN sesion END) pidieron
-        FROM eventos WHERE fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY visitas DESC LIMIT 8`),
+        FROM ${PERSONAS} WHERE fecha >= datetime('now', ?1) GROUP BY 1 ORDER BY visitas DESC LIMIT 8`),
     ]);
     // pedidos y ventas reales por cuadro (desde la tabla de pedidos)
     const av = AVANZADOS.map(e => `'${e}'`).join(",");
