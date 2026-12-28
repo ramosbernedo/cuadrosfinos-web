@@ -61,3 +61,9 @@ https://cuadrosfinos.pe/cuadros-religiosos/?utm_source=facebook&utm_medium=anunc
 ```
 
 Los botones «Compartir» del sitio ya agregan `utm_source=whatsapp|facebook&utm_campaign=compartir`, para medir cuánto traen los clientes que comparten.
+
+Las publicaciones de `tools/redes.py` marcan solas sus enlaces al publicarse: `utm_source=facebook&utm_medium=social&utm_campaign=post-<número>` en Facebook y `utm_source=ig&utm_medium=social` en Instagram.
+
+## 6. Robots
+
+El panel no cuenta robots (`functions/_lib/robots.js`): `/api/ev` descarta lo que llega de redes de centros de datos (por ejemplo, Meta abre cada enlace al publicarlo), y las consultas del panel ocultan las sesiones cortas antiguas de esas ciudades. No se borra nada de la base.

@@ -22,7 +22,7 @@ Uso:
 Las horas de --cuando son de Lima (UTC−5): «2026-12-07 19:30», «hoy 19:30», «mañana 12:30».
 Historias: 1 JPG 1080 × 1920 (o un MP4 vertical). Reels: MP4 vertical de 3 a 90 s y, opcional, un JPG de portada.
 """
-import argparse, datetime as dt, json, os, subprocess, sys, time, urllib.parse
+import argparse, datetime as dt, json, os, re, subprocess, sys, time, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CF_CUENTA = "8010e034e84e8ee03b4f7fd9a62d1838"
@@ -230,6 +230,14 @@ def cmd_agenda(a):
 
 
 # ---------- publicar ----------
+def con_origen(texto, red, pid):
+    """Marca los enlaces a la web con la red y la publicación, para que el panel diga de dónde vino cada visita.
+    En Instagram los enlaces del texto no se pueden tocar: ahí la marca va corta. Los que ya traen «?» no se tocan."""
+    marca = f"utm_source=facebook&utm_medium=social&utm_campaign=post-{pid}" if red == "facebook" else "utm_source=ig&utm_medium=social"
+    nuevo = re.sub(re.escape(SITIO) + r"(?:/[\w\-/]*)?(?![\w\-/?#])", lambda m: f"{m[0]}?{marca}", texto)
+    return nuevo if red == "facebook" or len(nuevo) <= 2200 else texto   # Instagram acepta 2200 caracteres
+
+
 def esperar_ig(cid, veces=40):
     for _ in range(veces):
         s = graph("GET", cid, {"fields": "status_code,status"})
@@ -308,7 +316,7 @@ def cmd_publicar(a):
         print(f"#{p['id']} {tipo} «{p['titulo']}»: publicando en {', '.join(redes)}…")
         if "instagram" in redes and not p["ig_id"]:
             try:
-                hecho["ig_id"], hecho["ig_link"] = publicar_ig(urls, p["texto"] or "", tipo, video)
+                hecho["ig_id"], hecho["ig_link"] = publicar_ig(urls, con_origen(p["texto"] or "", "instagram", p["id"]), tipo, video)
                 print("  Instagram:", hecho["ig_link"])
             except Exception as e:
                 fallas.append(f"Instagram: {e}")
@@ -317,7 +325,7 @@ def cmd_publicar(a):
             print("  Facebook: se salta (historia en video)")
         if "facebook" in redes and not p["fb_id"]:
             try:
-                hecho["fb_id"], hecho["fb_link"] = publicar_fb(urls, p["texto"] or "", tipo, video)
+                hecho["fb_id"], hecho["fb_link"] = publicar_fb(urls, con_origen(p["texto"] or "", "facebook", p["id"]), tipo, video)
                 print("  Facebook:", hecho["fb_link"])
             except Exception as e:
                 fallas.append(f"Facebook: {e}")
