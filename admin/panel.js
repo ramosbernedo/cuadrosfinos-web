@@ -1191,6 +1191,7 @@ async function vistaIntegraciones() {
 
 /* ---------- rutas ---------- */
 async function render() {
+  if (YO) try { localStorage.setItem("cf_equipo", "1"); } catch {}   // las visitas del equipo a la web no se cuentan (medicion.js)
   if (!YO) return arrancar();
   await pulso(true);
   const [, sec, arg] = location.hash.split("/");

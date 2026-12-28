@@ -67,3 +67,7 @@ Las publicaciones de `tools/redes.py` marcan solas sus enlaces al publicarse: `u
 ## 6. Robots
 
 El panel no cuenta robots (`functions/_lib/robots.js`): `/api/ev` descarta lo que llega de redes de centros de datos (por ejemplo, Meta abre cada enlace al publicarlo), y las consultas del panel ocultan las sesiones cortas antiguas de esas ciudades. No se borra nada de la base.
+
+## 7. Visitas del equipo
+
+Al ingresar al panel, ese navegador queda marcado (`cf_equipo`) y sus visitas a la web no se miden: ni en el panel, ni en Analytics, ni en el Píxel. Hay que ingresar una vez en cada celular, computadora o navegador que se use. Las visitas propias anteriores al 8/12/2026 se ocultan por zona y comportamiento (aproximado) en `functions/_lib/robots.js`.
