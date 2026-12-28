@@ -7,6 +7,9 @@
 "use strict";
 const CFG = (window.CATALOGO && window.CATALOGO.config.medicion) || {};
 const IDS = { ga4: (CFG.ga4 || "").trim(), meta: (CFG.metaPixel || "").trim(), clarity: (CFG.clarity || "").trim() };
+// Equipo: el panel marca este navegador al ingresar (cf_equipo) y sus visitas no se miden en ningún lado
+const EQUIPO = (() => { try { return localStorage.getItem("cf_equipo") === "1"; } catch { return false; } })();
+if (EQUIPO) IDS.ga4 = IDS.meta = IDS.clarity = "";
 const ANY = IDS.ga4 || IDS.meta || IDS.clarity;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const qs = new URLSearchParams(location.search);
@@ -122,7 +125,7 @@ function enviarCola() {
 addEventListener("pagehide", enviarCola);
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && enviarCola());
 function propio(name, p) {
-  if (!PROPIOS.has(name) || DEBUG && qs.get("medir") === "debug-sin-panel") return;
+  if (EQUIPO || !PROPIOS.has(name) || DEBUG && qs.get("medir") === "debug-sin-panel") return;
   const o = origen();
   cola.push({ n: name, s: p.item_id || (p.items && p.items[0] && p.items[0].item_id) || null, v: name === "search" ? (p.resultados ?? null) : (p.value ?? null), t: p.search_term || p.method || null,
     sid, p: location.pathname, fu: o.utm_source || null, me: o.utm_medium || null, ca: o.utm_campaign || null });

@@ -19,6 +19,11 @@ export const esRobot = request => {
 // desde ciudades de centros de datos. Una visita más larga desde ahí sí se cuenta.
 const CIUDADES = ["Prineville, Oregon", "Forest City, North Carolina", "Luleå, Norrbotten", "Dublin, Leinster", "Fort Worth, Texas", "Altoona, Iowa",
   "Springfield, Nebraska", "Gallatin, Tennessee", "Boardman, Oregon", "Ashburn, Virginia", "Leesburg, Virginia", "Council Bluffs, Iowa"];
+// Visitas del dueño y las pruebas de antes del lanzamiento de la pauta (hasta el 7/12/2026, hora UTC): el anuncio de prueba
+// «lienzo-…», las zonas desde donde se armó la web y las visitas largas desde Lima. Desde entonces lo resuelve medicion.js (cf_equipo).
+const EQUIPO = `MIN(fecha) < '2026-12-08' AND ((MAX(campana) LIKE 'lienzo-%' AND MAX(region) LIKE '%Lima%')
+  OR MAX(region) IN ('Santa Anita - Los Ficus, Lima region','Quilmaná, Lima region','Chosica, Lima region','Villa Poeta José Gálvez Barrenechea, Lima region')
+  OR (MAX(region) LIKE '%Lima%' AND SUM(nombre='page_view') >= 4))`;
 // Reemplaza a la tabla «eventos» en las consultas del panel: FROM ${PERSONAS}
 export const PERSONAS = `(SELECT * FROM eventos WHERE COALESCE(sesion,'') NOT IN (SELECT sesion FROM eventos WHERE sesion IS NOT NULL
-  GROUP BY sesion HAVING COUNT(*) <= 4 AND MAX(region) IN (${CIUDADES.map(c => `'${c}'`).join(",")})))`;
+  GROUP BY sesion HAVING (COUNT(*) <= 4 AND MAX(region) IN (${CIUDADES.map(c => `'${c}'`).join(",")})) OR (${EQUIPO})))`;
